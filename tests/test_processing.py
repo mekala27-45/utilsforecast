@@ -704,6 +704,19 @@ def test_offset_times_pl():
     )
 
 
+def test_offset_times_pl_quarter_and_year_ends():
+    pl.testing.assert_series_equal(
+        offset_times(
+            pl_Series([dt(2020, 3, 31), dt(2020, 6, 30), dt(2020, 9, 30)]), "1q", 1
+        ),
+        pl_Series([dt(2020, 6, 30), dt(2020, 9, 30), dt(2020, 12, 31)]),
+    )
+    pl.testing.assert_series_equal(
+        offset_times(pl_Series([dt(2019, 2, 28), dt(2020, 2, 29)]), "1y", 1),
+        pl_Series([dt(2020, 2, 29), dt(2021, 2, 28)]),
+    )
+
+
 # datetimes
 def test_time_ranges_daily_pd():
     dates = pd.to_datetime(["2000-01-01", "2010-10-10"])
@@ -911,6 +924,22 @@ def test_time_ranges_month_offset_pl():
                 dt(2000, 1, 31),
                 dt(2000, 2, 29),
                 dt(2000, 3, 31),
+            ]
+        ),
+    )
+
+
+def test_time_ranges_quarter_offset_pl():
+    pl.testing.assert_series_equal(
+        time_ranges(pl.Series([dt(2020, 6, 30), dt(2019, 9, 30)]), "1q", 3),
+        pl.Series(
+            [
+                dt(2020, 6, 30),
+                dt(2020, 9, 30),
+                dt(2020, 12, 31),
+                dt(2019, 9, 30),
+                dt(2019, 12, 31),
+                dt(2020, 3, 31),
             ]
         ),
     )
