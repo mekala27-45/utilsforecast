@@ -73,8 +73,9 @@ def compute_rectify_residuals(
 
     Returns:
         pandas or polars DataFrame: DataFrame with columns
-            [id_col, time_col, 'horizon', *models] where each model column
-            contains the residual (actual - forecast).
+            [id_col, time_col, 'horizon', *models] (plus cutoff_col after
+            time_col when provided) where each model column contains the
+            residual (actual - forecast).
     """
     validate_format(df, id_col=id_col, time_col=time_col, target_col=target_col)
     validate_format(forecasts_df, id_col=id_col, time_col=time_col, target_col=None)
@@ -139,6 +140,7 @@ def align_rectify_features(
     id_col: str = "unique_id",
     time_col: str = "ds",
     mode: Literal["per_horizon"] = "per_horizon",
+    cutoff_col: Optional[str] = None,
 ) -> PerHorizonTrainingData: ...
 
 
@@ -151,6 +153,7 @@ def align_rectify_features(
     time_col: str = "ds",
     *,
     mode: Literal["horizon_aware"],
+    cutoff_col: Optional[str] = None,
 ) -> HorizonAwareTrainingData: ...
 
 
@@ -161,6 +164,7 @@ def align_rectify_features(
     id_col: str = "unique_id",
     time_col: str = "ds",
     mode: Mode = "per_horizon",
+    cutoff_col: Optional[str] = None,
 ) -> Union[PerHorizonTrainingData, HorizonAwareTrainingData]:
     """Align feature matrices with horizon-indexed residuals.
 
@@ -170,14 +174,17 @@ def align_rectify_features(
         features (numpy ndarray): Feature matrix with shape
             (n_samples, n_features), row-aligned with residuals_df.
         models (list of str, optional): Columns that identify the model
-            residuals. If None, all columns except id_col, time_col, and
-            'horizon' are used.
+            residuals. If None, all columns except id_col, time_col,
+            cutoff_col and 'horizon' are used.
         id_col (str, optional): Column that identifies each serie.
             Defaults to 'unique_id'.
         time_col (str, optional): Column that identifies each timestep.
             Defaults to 'ds'.
         mode (str, optional): 'per_horizon' or 'horizon_aware'.
             Defaults to 'per_horizon'.
+        cutoff_col (str, optional): Column that identifies the CV fold
+            cutoff, as passed to compute_rectify_residuals. It is never
+            treated as a model column. Defaults to None.
 
     Returns:
         dict or tuple: Training data for rectification models.
@@ -193,14 +200,22 @@ def align_rectify_features(
     if models is not None:
         model_cols = models
     else:
-        model_cols = [
-            c for c in residuals.columns if c not in (id_col, time_col, "horizon")
-        ]
+        exclude = {id_col, time_col, "horizon"}
+        if cutoff_col is not None:
+            exclude.add(cutoff_col)
+        model_cols = [c for c in residuals.columns if c not in exclude]
     missing_models = sorted(set(model_cols) - set(residuals.columns))
     if missing_models:
         raise ValueError(f"residuals_df is missing model columns: {missing_models}")
     if not model_cols:
         raise ValueError("models must contain at least one model column")
+    schema = residuals.schema
+    non_numeric = [c for c in model_cols if not schema[c].is_numeric()]
+    if non_numeric:
+        raise ValueError(
+            f"model columns must be numeric, got non-numeric columns: {non_numeric}. "
+            "If one of them is the CV cutoff, pass it as cutoff_col or set models."
+        )
     horizons = residuals["horizon"].to_numpy()
     if mode == "per_horizon":
         result: PerHorizonTrainingData = {}

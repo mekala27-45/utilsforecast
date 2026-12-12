@@ -1,3 +1,5 @@
+from datetime import datetime
+
 import narwhals.stable.v2 as nw
 import numpy as np
 import pandas as pd
@@ -220,6 +222,69 @@ def test_align_horizon_aware(engine):
         residuals_df=residuals_df, features=features, mode="horizon_aware",
     )
     assert X.shape == (n_rows, 4)
+
+
+
+def _make_cv_residuals(engine, cutoff_kind):
+    actuals_df, forecasts_df = _make_actuals_and_forecasts(
+        engine=engine, n_series=2, h=3
+    )
+    actuals = nw.from_native(actuals_df)
+    forecasts = nw.from_native(forecasts_df)
+    if cutoff_kind == "int":
+        cutoffs = [0, 1]
+    else:
+        cutoffs = [datetime(2000, 1, 1), datetime(2000, 1, 2)]
+    actuals_folds = []
+    forecasts_folds = []
+    for cutoff in cutoffs:
+        actuals_folds.append(
+            nw.to_native(actuals.with_columns(nw.lit(cutoff).alias("cutoff")))
+        )
+        forecasts_folds.append(
+            nw.to_native(forecasts.with_columns(nw.lit(cutoff).alias("cutoff")))
+        )
+    return compute_rectify_residuals(
+        df=ufp.vertical_concat(actuals_folds, match_categories=False),
+        forecasts_df=ufp.vertical_concat(forecasts_folds, match_categories=False),
+        models=["model0", "model1"],
+        cutoff_col="cutoff",
+    )
+
+
+@pytest.mark.parametrize("engine", ["pandas", "polars"])
+@pytest.mark.parametrize("cutoff_kind", ["int", "datetime"])
+def test_align_excludes_cutoff_col(engine, cutoff_kind):
+    residuals_df = _make_cv_residuals(engine, cutoff_kind)
+    n_rows = nw.from_native(residuals_df).shape[0]
+    features = np.random.RandomState(0).randn(n_rows, 3)
+
+    per_horizon = align_rectify_features(
+        residuals_df=residuals_df, features=features, cutoff_col="cutoff"
+    )
+    assert set(per_horizon.keys()) == {1, 2, 3}
+    for X_h, y_dict in per_horizon.values():
+        assert set(y_dict.keys()) == {"model0", "model1"}
+        assert X_h.shape == (4, 3)
+
+    X, y_dict = align_rectify_features(
+        residuals_df=residuals_df,
+        features=features,
+        mode="horizon_aware",
+        cutoff_col="cutoff",
+    )
+    assert set(y_dict.keys()) == {"model0", "model1"}
+    assert X.shape == (n_rows, 4)
+
+
+@pytest.mark.parametrize("engine", ["pandas", "polars"])
+def test_align_rejects_non_numeric_model_columns(engine):
+    residuals_df = _make_cv_residuals(engine, "datetime")
+    n_rows = nw.from_native(residuals_df).shape[0]
+    features = np.zeros((n_rows, 2))
+
+    with pytest.raises(ValueError, match=r"non-numeric columns: \['cutoff'\]"):
+        align_rectify_features(residuals_df=residuals_df, features=features)
 
 
 def test_align_invalid_mode():
