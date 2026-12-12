@@ -689,6 +689,31 @@ def test_backtest_splits_pyarrow(tz, unit, dtype):
             pd.testing.assert_frame_equal(res_df, expected_df)
 
 
+def test_offset_times_pl_negative_freq():
+    times = pl_Series("ds", [dt(2020, 1, 10), dt(2020, 3, 31)])
+    pl.testing.assert_series_equal(
+        offset_times(times, "-1d", 1),
+        pl_Series("ds", [dt(2020, 1, 9), dt(2020, 3, 30)]),
+    )
+    pl.testing.assert_series_equal(
+        offset_times(times, "-2d", -1),
+        pl_Series("ds", [dt(2020, 1, 12), dt(2020, 4, 2)]),
+    )
+    pl.testing.assert_series_equal(
+        offset_times(times, "-1d", pl_Series([1, 3])),
+        pl_Series("ds", [dt(2020, 1, 9), dt(2020, 3, 28)]),
+    )
+    pl.testing.assert_series_equal(
+        offset_times(pl_Series([dt(2020, 1, 31), dt(2020, 3, 31)]), "-1mo", 1),
+        pl_Series([dt(2019, 12, 31), dt(2020, 2, 29)]),
+    )
+    # same direction as pandas
+    pd_times = pd.Series(times.to_pandas())
+    assert offset_times(times, "-1d", 1).to_list() == list(
+        offset_times(pd_times, "-1D", 1)
+    )
+
+
 def test_offset_times_pl():
     pl.testing.assert_series_equal(
         offset_times(

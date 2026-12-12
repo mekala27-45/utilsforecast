@@ -633,6 +633,9 @@ def offset_times(
     elif isinstance(times, pl_Series) and isinstance(freq, int):
         out = times + n * freq
     elif isinstance(times, pl_Series) and isinstance(freq, str):
+        if freq.startswith("-"):
+            # the multiplier only reads the digits, so move the sign to n
+            freq, n = freq[1:], -n
         total_offset = _multiply_pl_freq(freq, n)
         out = times.dt.offset_by(total_offset)
         out = _ensure_month_ends(out, times, freq)
