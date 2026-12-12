@@ -290,6 +290,39 @@ def test_multiply_freq_pl():
     )
 
 
+def test_multiply_pl_freq_scales_every_unit():
+    assert _multiply_pl_freq("1d12h", 2) == "2d24h"
+    assert _multiply_pl_freq("1d12h", -1) == "-1d12h"
+    pl.testing.assert_series_equal(
+        _multiply_pl_freq("1h30m", pl_Series([2, -1, 0])),
+        pl_Series(["2h60m", "-1h30m", "0h0m"]),
+    )
+
+
+def test_offset_times_and_time_ranges_with_compound_freq_pl():
+    times = pl_Series("ds", [dt(2000, 1, 1), dt(2000, 1, 5)])
+    expected = pl_Series("ds", [dt(2000, 1, 1, 3), dt(2000, 1, 5, 3)])
+    pl.testing.assert_series_equal(offset_times(times, "1h30m", 2), expected)
+    pl.testing.assert_series_equal(
+        offset_times(times, "1h30m", pl_Series([2, -1])),
+        pl_Series("ds", [dt(2000, 1, 1, 3), dt(2000, 1, 4, 22, 30)]),
+    )
+    pl.testing.assert_series_equal(
+        time_ranges(times, "1d12h", periods=3),
+        pl_Series(
+            "ds",
+            [
+                dt(2000, 1, 1),
+                dt(2000, 1, 2, 12),
+                dt(2000, 1, 4),
+                dt(2000, 1, 5),
+                dt(2000, 1, 6, 12),
+                dt(2000, 1, 8),
+            ],
+        ),
+    )
+
+
 def test_offset_times_with_month_end():
     pd.testing.assert_index_equal(
         offset_times(
