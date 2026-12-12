@@ -185,6 +185,25 @@ def test_residual_values_with_cutoff_col(engine):
 
 
 @pytest.mark.parametrize("engine", ["pandas", "polars"])
+def test_residual_horizon_with_unsorted_rows(engine):
+    actuals_df, forecasts_df = _make_actuals_and_forecasts(
+        engine=engine, n_series=2, h=3
+    )
+    # rows out of time order within each serie
+    order = [2, 0, 4, 1, 5, 3]
+    actuals_df = ufp.take_rows(actuals_df, np.array(order))
+    forecasts_df = ufp.take_rows(forecasts_df, np.array(order[::-1]))
+    result = compute_rectify_residuals(
+        df=actuals_df, forecasts_df=forecasts_df, models=["model0"]
+    )
+    result_nw = nw.from_native(result)
+    assert result_nw["horizon"].to_list() == [1, 2, 3, 1, 2, 3]
+    assert result_nw["ds"].to_list() == nw.from_native(actuals_df).sort(
+        "unique_id", "ds"
+    )["ds"].to_list()
+
+
+@pytest.mark.parametrize("engine", ["pandas", "polars"])
 def test_align_per_horizon(engine):
     actuals_df, forecasts_df = _make_actuals_and_forecasts(engine=engine, h=5)
     models = ["model0", "model1"]
@@ -344,6 +363,33 @@ def test_rectify_horizon_aware(engine):
         corrected = result_nw.filter(nw.col("unique_id") == uid)["model0"].to_numpy()
         expected = base_vals + np.arange(1, 6) * 0.2
         np.testing.assert_allclose(corrected, expected)
+
+
+@pytest.mark.parametrize("engine", ["pandas", "polars"])
+def test_rectify_unsorted_rows(engine):
+    _, forecasts_df = _make_actuals_and_forecasts(engine=engine, n_series=2, h=3)
+    # rows out of time order within each serie
+    forecasts_df = ufp.take_rows(forecasts_df, np.array([2, 0, 4, 1, 5, 3]))
+    forecasts_nw = nw.from_native(forecasts_df)
+
+    class ConstantCorrector:
+        def __init__(self, value):
+            self.value = value
+
+        def predict(self, X):
+            return np.full(X.shape[0], self.value)
+
+    correction_models = {h: {"model0": ConstantCorrector(10.0 * h)} for h in (1, 2, 3)}
+    result = rectify(
+        df=forecasts_df,
+        models=["model0"],
+        correction_models=correction_models,
+        features=np.zeros((forecasts_nw.shape[0], 1)),
+    )
+    np.testing.assert_allclose(
+        nw.from_native(result)["model0"].to_numpy(),
+        forecasts_nw["model0"].to_numpy() + [30.0, 10.0, 20.0, 20.0, 30.0, 10.0],
+    )
 
 
 def test_rectify_feature_row_mismatch():

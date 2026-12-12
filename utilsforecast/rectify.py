@@ -41,6 +41,13 @@ def _validate_predictor(model: Any, model_name: str) -> None:
         )
 
 
+def _horizon(time_col: str, partition_by: List[str]) -> nw.Expr:
+    """1-based position of each row by time within its partition."""
+    # a ranking keeps the rows in place: a cumulative count of the order_by
+    # column itself is numbered in row order by the pandas backend of narwhals
+    return nw.col(time_col).rank("ordinal").over(*partition_by).cast(nw.Int32)
+
+
 def compute_rectify_residuals(
     df: IntoDataFrameT,
     forecasts_df: IntoDataFrameT,
@@ -114,13 +121,7 @@ def compute_rectify_residuals(
         (nw.col(target_col) - nw.col(model)).alias(model) for model in models
     ]
     partition_by = [id_col] if cutoff_col is None else [id_col, cutoff_col]
-    horizon_expr = (
-        nw.col(time_col)
-        .cum_count()
-        .over(*partition_by, order_by=time_col)
-        .cast(nw.Int32)
-        .alias("horizon")
-    )
+    horizon_expr = _horizon(time_col, partition_by).alias("horizon")
     meta_cols = [id_col, time_col]
     if cutoff_col is not None:
         meta_cols.append(cutoff_col)
@@ -282,13 +283,7 @@ def rectify(
     _validate_features(features, frame.shape[0], "df")
     # At inference time there is no CV fold dimension; horizons are assigned
     # within each series in the forecast panel being corrected.
-    horizon_expr = (
-        nw.col(time_col)
-        .cum_count()
-        .over(id_col, order_by=time_col)
-        .cast(nw.Int32)
-        .alias("__rectify_horizon__")
-    )
+    horizon_expr = _horizon(time_col, [id_col]).alias("__rectify_horizon__")
     with_horizon = frame.with_columns(horizon_expr)
     horizons = with_horizon["__rectify_horizon__"].to_numpy()
     corrections = np.zeros((len(frame), len(models)))
