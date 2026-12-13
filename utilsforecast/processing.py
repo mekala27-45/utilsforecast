@@ -1188,7 +1188,14 @@ def add_insample_levels(
         errors = df[models].sub(df[target_col], axis=0)
         stds = errors.groupby(df[id_col], observed=True).transform("std")
     else:
-        exprs = (pl.col(m).sub(pl.col(target_col)).std().over(id_col) for m in models)
+        schema = df.schema
+        exprs = []
+        for m in models:
+            error = pl.col(m).sub(pl.col(target_col))
+            if schema[m].is_float() or schema[target_col].is_float():
+                # NaN as missing, so the std skips it like pandas does
+                error = error.fill_nan(None)
+            exprs.append(error.std().over(id_col))
         stds = df.select(exprs)
     stds = to_numpy(stds)
     preds = to_numpy(df[models])

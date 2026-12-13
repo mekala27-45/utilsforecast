@@ -1684,6 +1684,31 @@ def test_add_insample_levels_agreement():
     )
 
 
+def test_add_insample_levels_polars_skips_nan():
+    # fitted values often start with NaN, the std of the errors must skip them
+    df = pd.DataFrame(
+        {
+            "unique_id": ["a"] * 5 + ["b"] * 4,
+            "y": [1.0, 2.0, 3.0, 4.0, 5.0, 2.0, np.nan, 6.0, 8.0],
+            "model": [np.nan, 2.5, 2.5, 4.5, 4.0, 1.0, 3.0, 5.0, 9.0],
+        }
+    )
+    stds = {
+        "a": np.std([0.5, -0.5, 0.5, -1.0], ddof=1),
+        "b": np.std([-1.0, -1.0, 1.0], ddof=1),
+    }
+    width = 1.2815515655446004 * df["unique_id"].map(stds)  # z of the 80% level
+    res = add_insample_levels(df, ["model"], [80])
+    np.testing.assert_allclose(res["model-lo-80"], df["model"] - width)
+    np.testing.assert_allclose(res["model-hi-80"], df["model"] + width)
+
+    # built from numpy so the NaNs stay NaN instead of becoming nulls
+    df_pl = pl.DataFrame({c: df[c].to_numpy() for c in df.columns})
+    assert df_pl["model"].is_nan().sum() == 1
+    res_pl = add_insample_levels(df_pl, ["model"], [80])
+    pd.testing.assert_frame_equal(res, res_pl.to_pandas())
+
+
 def _grouped_rows(block_order):
     return [(i, t) for i in block_order for t in range(3)]
 
