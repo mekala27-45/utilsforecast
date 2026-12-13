@@ -666,6 +666,62 @@ def test_make_future_dataframe_pyarrow(tz, unit, dtype):
     pd.testing.assert_frame_equal(res, expected)
 
 
+@pytest.mark.parametrize("dtype", ["uint8", "uint64", "UInt32"])
+@pytest.mark.parametrize("container", [pd.Series, pd.Index])
+def test_offset_times_unsigned_ints_back_pd(dtype, container):
+    times = container([1, 6], dtype=dtype)
+    res = offset_times(times, 1, -2)
+    assert res.tolist() == [-1, 4]
+    assert pd.api.types.is_signed_integer_dtype(res.dtype)
+    # shifting forward keeps the dtype
+    assert offset_times(times, 1, 3).dtype == times.dtype
+
+
+def test_offset_times_unsigned_ints_back_pl():
+    times = pl_Series([1, 6], dtype=pl.UInt32)
+    res = offset_times(times, 1, -2)
+    assert res.to_list() == [-1, 4]
+    assert res.dtype.is_signed_integer()
+    assert offset_times(times, 1, 3).dtype == pl.UInt32
+
+
+@pytest.mark.parametrize("dtype", ["uint32", "uint64", "UInt32"])
+@pytest.mark.parametrize("shuffle", [False, True])
+def test_backtest_splits_unsigned_int_times(engine, dtype, shuffle):
+    if engine == "polars" and dtype != "uint32":
+        pytest.skip("polars only has one kind of unsigned dtype")
+    df = pd.DataFrame(
+        {
+            "unique_id": np.repeat(["a", "b"], [6, 3]),
+            "ds": np.r_[1:7, 1:4],
+            "y": np.arange(9, dtype=np.float64),
+        }
+    )
+    if shuffle:
+        df = df.sample(frac=1.0, random_state=0)
+    unsigned = df.assign(ds=df["ds"].astype(dtype))
+    if engine == "polars":
+        df, unsigned = pl.from_pandas(df), pl.from_pandas(unsigned)
+    kwargs = dict(n_windows=2, h=2, id_col="unique_id", time_col="ds", freq=1)
+    with warnings.catch_warnings():
+        # the second serie is too short for the first window
+        warnings.simplefilter("ignore", UserWarning)
+        res = list(backtest_splits(unsigned, **kwargs))
+        expected = list(backtest_splits(df, **kwargs))
+    assert len(res) == len(expected) == 2
+    for res_split, expected_split in zip(res, expected):
+        for res_df, expected_df in zip(res_split, expected_split):
+            if engine == "polars":
+                res_df, expected_df = res_df.to_pandas(), expected_df.to_pandas()
+            time_cols = [c for c in ("ds", "cutoff") if c in res_df]
+            res_df = res_df.astype({c: "int64" for c in time_cols})
+            res_df = res_df.sort_values(["unique_id", *time_cols])
+            expected_df = expected_df.sort_values(["unique_id", *time_cols])
+            pd.testing.assert_frame_equal(
+                res_df.reset_index(drop=True), expected_df.reset_index(drop=True)
+            )
+
+
 @pytest.mark.parametrize("tz, unit, dtype", _PYARROW_DATES)
 def test_backtest_splits_pyarrow(tz, unit, dtype):
     times = _PA_TIMES.tz_localize(tz).as_unit(unit)

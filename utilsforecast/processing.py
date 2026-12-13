@@ -603,6 +603,24 @@ def _offset_times_array_n(
     return out
 
 
+def _signed_if_shifted_back(
+    times: Union[Series, pd.Index], shift: Union[int, np.ndarray, Series]
+) -> Union[Series, pd.Index]:
+    # unsigned times cannot hold a negative shift or the times before zero
+    if not np.any(np.asarray(shift) < 0):
+        return times
+    if isinstance(times, pl_Series):
+        if times.dtype.is_unsigned_integer():
+            times = times.cast(pl.Int64)
+    elif pd.api.types.is_unsigned_integer_dtype(times.dtype):
+        if isinstance(times.dtype, np.dtype):
+            times = times.astype(np.int64)
+        elif not hasattr(times.dtype, "pyarrow_dtype"):
+            # pandas already promotes pyarrow integers, nullable ones raise
+            times = times.astype("Int64")
+    return times
+
+
 def offset_times(
     times: Union[Series, pd.Index],
     freq: Union[int, str, BaseOffset],
@@ -625,13 +643,15 @@ def offset_times(
         if dts and np.ndim(n) > 0:
             out = _offset_times_array_n(times, freq, n)
         else:
+            if ints:
+                times = _signed_if_shifted_back(times, n * freq)
             with warnings.catch_warnings():
                 warnings.filterwarnings("ignore", category=pd.errors.PerformanceWarning)
                 out = times + n * freq
         if is_arrow:
             out = _numpy_times_to_arrow(out, orig_dtype)
     elif isinstance(times, pl_Series) and isinstance(freq, int):
-        out = times + n * freq
+        out = _signed_if_shifted_back(times, n * freq) + n * freq
     elif isinstance(times, pl_Series) and isinstance(freq, str):
         total_offset = _multiply_pl_freq(freq, n)
         out = times.dt.offset_by(total_offset)
