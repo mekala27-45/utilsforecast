@@ -1226,6 +1226,24 @@ def test_none_target():
 
 
 @pytest.mark.parametrize("engine", ["pandas", "polars"])
+def test_process_df_nullable_missing_values(engine):
+    df = pd.DataFrame(
+        {
+            "unique_id": [1, 1, 2],
+            "ds": [1, 2, 1],
+            "y": pd.array([1, None, 3], dtype="Int64"),
+            "x": pd.array([1.5, 2.5, None], dtype="Float64"),
+        }
+    )
+    if engine == "polars":
+        df = pl.from_pandas(df)
+    data = process_df(df, "unique_id", "ds", "y").data
+    np.testing.assert_array_equal(
+        data, np.array([[1.0, 1.5], [np.nan, 2.5], [3.0, np.nan]], dtype=data.dtype)
+    )
+
+
+@pytest.mark.parametrize("engine", ["pandas", "polars"])
 def test_process_df_null_ids(engine):
     constructor = pd.DataFrame if engine == "pandas" else pl.DataFrame
     df = constructor(

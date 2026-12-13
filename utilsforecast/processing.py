@@ -840,6 +840,9 @@ def value_cols_to_numpy(
         value_cols = [target_col, *value_cols]
     data = to_numpy(df[value_cols])
     if data.dtype not in (np.float32, np.float64):
+        if data.dtype == object:
+            # mixing pandas nullable dtypes gives pd.NA for the missing values
+            data = np.where(pd.isna(data), np.nan, data)
         data = data.astype(np.float32)
     return data
 
