@@ -1171,6 +1171,16 @@ def backtest_splits(
         yield cutoffs, train, valid
 
 
+def _as_float_array(arr: np.ndarray) -> np.ndarray:
+    if arr.dtype == object:
+        # mixing pandas nullable dtypes gives pd.NA for the missing values
+        arr = np.where(pd.isna(arr), np.nan, arr)
+    if not np.issubdtype(arr.dtype, np.floating):
+        # integer predictions would truncate the interval bounds
+        arr = arr.astype(np.float64)
+    return arr
+
+
 def add_insample_levels(
     df: DataFrame,
     models: List[str],
@@ -1190,8 +1200,8 @@ def add_insample_levels(
     else:
         exprs = (pl.col(m).sub(pl.col(target_col)).std().over(id_col) for m in models)
         stds = df.select(exprs)
-    stds = to_numpy(stds)
-    preds = to_numpy(df[models])
+    stds = _as_float_array(to_numpy(stds))
+    preds = _as_float_array(to_numpy(df[models]))
     vals = np.empty_like(preds, shape=(preds.shape[0], len(models) * 2 * len(level)))
     cols = []
     k = 0

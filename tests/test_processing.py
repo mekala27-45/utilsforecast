@@ -1666,6 +1666,42 @@ def test_backtest_splits_sorted_matches_original(engine):
             pl.testing.assert_frame_equal(fast_valid, slow_valid)
 
 
+@pytest.mark.parametrize("engine", ["pandas", "polars"])
+def test_add_insample_levels_integer_predictions(engine):
+    df = pd.DataFrame(
+        {"unique_id": [0] * 5, "y": [1, 2, 3, 4, 5], "model": [1, 3, 2, 5, 4]}
+    )
+    if engine == "polars":
+        df = pl.from_pandas(df)
+    res = add_insample_levels(df, ["model"], [80])
+    width = 1.2815515655446004 * np.std([0, 1, -1, 1, -1], ddof=1)
+    preds = np.array([1.0, 3.0, 2.0, 5.0, 4.0])
+    np.testing.assert_allclose(res["model-lo-80"], preds - width)
+    np.testing.assert_allclose(res["model-hi-80"], preds + width)
+
+
+def test_add_insample_levels_mixed_nullable_predictions():
+    df = pd.DataFrame(
+        {
+            "unique_id": [0] * 5,
+            "y": [1.0, 2.0, 3.0, 4.0, 5.0],
+            "model0": pd.array([1.5, 2.5, 2.5, None, 5.5], dtype="Float64"),
+            "model1": pd.array([1, 3, 2, 5, 4], dtype="Int64"),
+        }
+    )
+    res = add_insample_levels(df, ["model0", "model1"], [80])
+    expected = add_insample_levels(
+        df.astype({"model0": "float64", "model1": "float64"}),
+        ["model0", "model1"],
+        [80],
+    )
+    for model in ["model0", "model1"]:
+        for side in ["lo", "hi"]:
+            col = f"{model}-{side}-80"
+            assert res[col].dtype == np.float64
+            np.testing.assert_allclose(res[col], expected[col])
+
+
 def test_add_insample_levels_agreement():
     series = generate_series(100, n_models=2)
     models = ["model0", "model1"]
