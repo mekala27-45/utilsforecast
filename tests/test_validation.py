@@ -58,6 +58,18 @@ def test_ensure_time_dtype():
     assert_raises_with_message(ensure_time_dtype, 'Please make sure that it contains valid timestamps', pl.DataFrame({'ds': ['hello']}))
 
 
+@pytest.mark.parametrize("constructor", [pd.DataFrame, pl.DataFrame])
+@pytest.mark.parametrize(
+    "times",
+    [["2000-01-01", "hello"], ["2000-01-01", "2000-14-14"]],
+)
+def test_ensure_time_dtype_bad_later_value(constructor, times):
+    # the first value parses, so only a later one fails
+    df = constructor({"ds": times})
+    with pytest.raises(ValueError, match="Failed to parse 'ds' from string"):
+        ensure_time_dtype(df)
+
+
 def test_validate_format():
     assert_raises_with_message(validate_format, "got <class 'int'>", 1)
     constructors = [pd.DataFrame]

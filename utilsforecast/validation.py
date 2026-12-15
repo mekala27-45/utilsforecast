@@ -64,7 +64,7 @@ def ensure_time_dtype(df: DFType, time_col: str = "ds") -> DFType:
     elif isinstance(times, pl_Series) and times.dtype == pl.Utf8:
         try:
             times = times.str.to_datetime()
-        except pl.exceptions.ComputeError:
+        except (pl.exceptions.ComputeError, pl.exceptions.InvalidOperationError):
             raise ValueError(parse_err_msg)
         df = df.with_columns(times)
     else:
