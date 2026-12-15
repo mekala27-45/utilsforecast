@@ -691,6 +691,17 @@ def test_fill_gaps_pandas_tz_aware_matches_polars(pd_freq, pl_freq):
     pd.testing.assert_frame_equal(res, res_pl, check_dtype=False)
 
 
+@pytest.mark.parametrize("first_month_end", ["2023-02-28", "2023-04-30"])
+@pytest.mark.parametrize("dtype", [pl.Date, pl.Datetime("us")])
+def test_fill_gaps_polars_month_ends(first_month_end, dtype):
+    dates = pd.date_range(first_month_end, periods=6, freq="ME")
+    df = pd.DataFrame({"unique_id": "a", "ds": dates, "y": np.arange(6, dtype=float)})
+    df = df.drop(index=2)
+    res = fill_gaps(pl.from_pandas(df).with_columns(pl.col("ds").cast(dtype)), "1mo")
+    assert res["ds"].cast(pl.Date).to_list() == [d.date() for d in dates]
+    assert res["y"].null_count() == 1
+
+
 @pytest.mark.parametrize(
     "start",
     [

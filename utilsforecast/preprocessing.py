@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 
 from .compat import DFType, pl, pl_DataFrame, pl_Series
-from .processing import group_by, repeat
+from .processing import _ensure_month_ends, group_by, repeat
 from .validation import _is_int_dtype, validate_format, validate_freq
 
 _EMPTY_SERIES_MSG = "Some series don't have any times between their start and end."
@@ -281,7 +281,9 @@ def id_time_grid(
                     eager=True,
                 ).alias(time_col)
             )
-        return grid.explode(time_col)
+        grid = grid.explode(time_col)
+        # a month end before the 31st would move every later month off its end
+        return grid.with_columns(_ensure_month_ends(grid[time_col], df[time_col], freq))
     grid_tz = None
     if isinstance(freq, str):
         validate_freq(df[time_col], freq=freq)
