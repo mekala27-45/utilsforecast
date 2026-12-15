@@ -8,7 +8,6 @@ import numpy as np
 from narwhals.stable.v2.typing import IntoDataFrameT
 
 from ._spec import (
-    ScaleContext,
     Spec,
     in_sample_mean,
     loss,
@@ -326,23 +325,6 @@ def mase(
     )
 
 
-def _baseline_mae(baseline: str, cutoff_col: str) -> Callable[[ScaleContext], Any]:
-    """Scale: MAE of the `baseline` column over each group, on its own valid rows."""
-
-    def scale(ctx: ScaleContext):
-        frame = ctx.df.select(*ctx.group_cols, ctx.target_col, baseline)
-        res = mae(
-            frame.to_native(),
-            [baseline],
-            id_col=ctx.id_col,
-            target_col=ctx.target_col,
-            cutoff_col=cutoff_col,
-        )
-        return nw.from_native(res).rename({baseline: "scale"}).to_native()
-
-    return scale
-
-
 @loss.point()
 def rmae(
     df: IntoDataFrameT,
@@ -378,10 +360,13 @@ def rmae(
         nan = col.dtype.is_float() and col.is_nan().any()
         if col.is_null().any() or nan:
             raise ValueError(f"baseline model ({baseline}) contains NaNs.")
+    # both MAEs over the same rows: those where the model has a forecast
     return Spec(
-        rows=_abs_error,
-        scale=_baseline_mae(baseline, cutoff_col),
-        combine=_scaled(zero_division),
+        rows={
+            "model": _abs_error,
+            "baseline": lambda y, _: _abs_error(y, nw.col(baseline)),
+        },
+        combine=lambda g: safe_div(g["model"], g["baseline"], zero_division),
     )
 
 

@@ -788,6 +788,9 @@ LOSS_CASES = {
     # row 3: q10 loss 0.9 * 1, q90 loss 0.1 * 1 -> mean 0.5
     "scaled_crps_missing": ("scaled_crps", {**A4, "y": [1.0, 2.0, np.nan, 4.0], "q10": [0.0, 1.0, 1.0, 5.0], "q90": [2.0, np.nan, 3.0, 5.0]},
                             {"m": ["q10", "q90"]}, {"quantiles": [0.1, 0.9]}, [2 * (0.1 + 0.5) / (1.0 + 4.0)]),
+    # the baseline MAE skips the row where the model is missing: 1 / 1, not 1 / ((1 + 1 + 9) / 3)
+    "rmae_model_missing": ("rmae", {**A3, "y": [1.0, 1.0, 1.0], "m": [2.0, 2.0, None], "b": [2.0, 2.0, 10.0]},
+                           ["m"], {"baseline": "b"}, [1.0]),
     # #348: polars keeps NaN as a value; the check must still see it
     "rmae_nan_baseline": ("rmae", {"unique_id": ["a", "a"], "y": [1.0, 2.0], "m": [1.0, 2.0], "b": [1.0, np.nan]},
                           ["m"], {"baseline": "b"}, (ValueError, "contains NaNs")),
