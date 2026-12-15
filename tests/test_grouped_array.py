@@ -137,3 +137,26 @@ def test_grouped_array_1d():
     ga_pl = GroupedArray.from_sorted_df(series_pl, "unique_id", "ds", "y")
     np.testing.assert_allclose(ga_pd.data, ga_pl.data)
     np.testing.assert_equal(ga_pd.indptr, ga_pl.indptr)
+
+
+def test_take_from_groups_negative_int():
+    data = np.arange(20, dtype=np.float32).reshape(-1, 2)
+    indptr = np.array([0, 2, 10])
+    ga = GroupedArray(data, indptr)
+    ga1d = GroupedArray(np.arange(10), indptr)
+    # Take the last observation from each group
+    last_data, last_indptr = ga.take_from_groups(-1)
+    np.testing.assert_equal(last_data, np.array([[2, 3], [18, 19]]))
+    np.testing.assert_equal(last_indptr, np.array([0, 1, 2]))
+    last_data1d, last_indptr1d = ga1d.take_from_groups(-1)
+    np.testing.assert_equal(last_data1d, np.array([1, 9]))
+    np.testing.assert_equal(last_indptr1d, np.array([0, 1, 2]))
+    # Take the second to last observation from each group
+    prev_data1d, prev_indptr1d = ga1d.take_from_groups(-2)
+    np.testing.assert_equal(prev_data1d, np.array([0, 8]))
+    np.testing.assert_equal(prev_indptr1d, np.array([0, 1, 2]))
+    # Groups with a single observation
+    single = GroupedArray(np.arange(3), np.array([0, 1, 3]))
+    single_data, single_indptr = single.take_from_groups(-1)
+    np.testing.assert_equal(single_data, np.array([0, 2]))
+    np.testing.assert_equal(single_indptr, np.array([0, 1, 2]))

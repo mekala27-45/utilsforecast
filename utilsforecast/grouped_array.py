@@ -108,7 +108,8 @@ class GroupedArray:
         """Select a subset from each group."""
         if isinstance(idx, int):
             # this preserves the 2d structure of data when indexing with the range
-            idx = slice(idx, idx + 1)
+            # idx + 1 is 0 for idx == -1, which would give an empty slice
+            idx = slice(idx, idx + 1 if idx != -1 else None)
         ranges = [
             range(self.indptr[i], self.indptr[i + 1])[idx] for i in range(self.n_groups)
         ]
