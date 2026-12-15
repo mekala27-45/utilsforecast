@@ -290,6 +290,36 @@ def test_multiply_freq_pl():
     )
 
 
+@pytest.mark.parametrize("n", [np.int64(4), np.int32(4), np.uint8(4)])
+def test_multiply_pl_freq_numpy_int(n):
+    assert _multiply_pl_freq("2d", n) == "8d"
+
+
+@pytest.mark.parametrize("n", [np.int64(2), np.int32(-1)])
+def test_offset_times_pl_numpy_int_n(n):
+    times = pl_Series([dt(2020, 1, 31), dt(2020, 3, 31)])
+    pl.testing.assert_series_equal(
+        offset_times(times, "1mo", n), offset_times(times, "1mo", int(n))
+    )
+
+
+def test_make_future_dataframe_numpy_int_h(engine):
+    if engine == "pandas":
+        ids = pd.Series([1, 2])
+        dates = pd.Series(pd.to_datetime(["2000-01-31", "2010-10-10"]))
+        freq = "D"
+    else:
+        ids = pl.Series([1, 2])
+        dates = pl.Series([dt(2000, 1, 31), dt(2010, 10, 10)])
+        freq = "1d"
+    result = make_future_dataframe(ids, dates, freq=freq, h=np.int64(3))
+    expected = make_future_dataframe(ids, dates, freq=freq, h=3)
+    if engine == "pandas":
+        pd.testing.assert_frame_equal(result, expected)
+    else:
+        pl.testing.assert_frame_equal(result, expected)
+
+
 def test_offset_times_with_month_end():
     pd.testing.assert_index_equal(
         offset_times(

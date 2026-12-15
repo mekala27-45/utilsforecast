@@ -467,6 +467,9 @@ def sort(df: DataFrame, by: Optional[Union[str, List[str]]] = None) -> DataFrame
 def _multiply_pl_freq(freq: str, n: Union[int, Series]) -> str:
     freq_n, freq_offset = re.findall(r"(\d+)(\w+)", freq)[0]
     freq_n = int(freq_n)
+    if isinstance(n, np.integer):
+        # e.g. a horizon taken from a dataframe's counts
+        n = int(n)
     if isinstance(n, int):
         total_n = freq_n * n
         out = f"{total_n}{freq_offset}"
