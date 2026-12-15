@@ -633,6 +633,12 @@ def offset_times(
     elif isinstance(times, pl_Series) and isinstance(freq, int):
         out = times + n * freq
     elif isinstance(times, pl_Series) and isinstance(freq, str):
+        if np.ndim(n) > 0 and not isinstance(n, pl_Series):
+            # polars takes one multiplier per row only as a series
+            n = pl_Series(np.asarray(n))
+            if n.dtype.is_integer():
+                # narrower ints would overflow when multiplied by the freq's n
+                n = n.cast(pl.Int64)
         total_offset = _multiply_pl_freq(freq, n)
         out = times.dt.offset_by(total_offset)
         out = _ensure_month_ends(out, times, freq)

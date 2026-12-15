@@ -424,6 +424,48 @@ def test_offset_times_with_narrow_array_n(freq, n):
     )
 
 
+_PL_ARRAY_N_TIMES = [
+    dt(2020, 1, 1),
+    dt(2020, 1, 15, 6),
+    dt(2020, 2, 10),
+    dt(2021, 3, 15),
+    dt(2021, 12, 1, 12),
+]
+
+
+@pytest.mark.skipif(not POLARS_INSTALLED, reason="polars is not installed")
+@pytest.mark.parametrize("freq", ["1d", "3h", "1w", "1mo", "2mo", "1q", "1y"])
+@pytest.mark.parametrize("n", [[1, 0, -2, 3, 1], [2, 2, 2, 2, 2]])
+@pytest.mark.parametrize("dtype", [np.int64, np.int32])
+def test_offset_times_polars_with_array_n(freq, n, dtype):
+    times = pl_Series("ds", _PL_ARRAY_N_TIMES)
+    n = np.array(n, dtype=dtype)
+    res = offset_times(times, freq, n)
+    expected = [
+        offset_times(times[i : i + 1], freq, int(k))[0] for i, k in enumerate(n)
+    ]
+    assert res.to_list() == expected
+    assert res.name == "ds"
+    assert res.dtype == times.dtype
+
+
+@pytest.mark.skipif(not POLARS_INSTALLED, reason="polars is not installed")
+def test_offset_times_polars_with_array_n_matches_pandas_month_ends():
+    times = pd.Series(pd.to_datetime(["2020-01-31", "2020-02-29", "2021-06-30"]))
+    n = np.array([1, 3, -2])
+    res = offset_times(pl_Series(times), "1mo", n)
+    expected = offset_times(times, pd.offsets.MonthEnd(), n)
+    assert res.to_list() == [t.to_pydatetime() for t in expected]
+
+
+@pytest.mark.skipif(not POLARS_INSTALLED, reason="polars is not installed")
+def test_offset_times_polars_with_narrow_array_n():
+    # 2 * 100 doesn't fit in an int8
+    times = pl_Series([dt(2020, 1, 1), dt(2020, 1, 1)])
+    res = offset_times(times, "100d", np.array([1, 2], dtype=np.int8))
+    assert res.to_list() == [dt(2020, 4, 10), dt(2020, 7, 19)]
+
+
 @pytest.mark.parametrize("freq", [pd.offsets.Day(), pd.offsets.MonthBegin()])
 @pytest.mark.parametrize("times", [_ARRAY_N_TIMES, pd.Series(_ARRAY_N_TIMES)])
 @pytest.mark.parametrize(
