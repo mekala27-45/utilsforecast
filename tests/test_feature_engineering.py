@@ -478,3 +478,23 @@ def test_fourier_drops_redundant_sine(engine):
         assert [f"sin{i}_12" for i in range(1, 6)] == [
             c for c in out.columns if c.startswith("sin")
         ]
+
+
+@pytest.mark.parametrize("engine", ["pandas", "polars"])
+def test_fourier_long_series_stays_periodic(engine):
+    n = 1_000_000
+    df = pd.DataFrame({"unique_id": 0, "ds": np.arange(n), "y": 0.0})
+    if engine == "polars":
+        df = pl.from_pandas(df)
+    train, future = fourier(df, freq=1, season_length=24, k=2, h=24)
+    t = np.arange(1, n + 25)
+    for i in (1, 2):
+        for op in (np.sin, np.cos):
+            col = f"{op.__name__}{i}_24"
+            expected = op(2 * np.pi * i * t / 24)
+            np.testing.assert_allclose(train[col].to_numpy(), expected[:n], atol=1e-6)
+            np.testing.assert_allclose(future[col].to_numpy(), expected[n:], atol=1e-6)
+    # same phase gives the same value at the start and at the end of the series
+    first_day = train["sin1_24"].to_numpy()[:24]
+    last_day = train["sin1_24"].to_numpy()[n - 16 - 24 : n - 16]
+    np.testing.assert_allclose(first_day, last_day, atol=1e-6)
