@@ -1035,6 +1035,23 @@ def test_cv_times(step_size, expected_ds, expected_cutoff):
     pd.testing.assert_frame_equal(actual, expected)
 
 
+@pytest.mark.parametrize("categorical", [False, True])
+def test_cv_times_index_uids(categorical):
+    times = np.arange(10, dtype=np.int64)
+    indptr = np.array([0, 4, 10])
+    uids = pd.Index(["id_0", "id_1"], name="unique_id")
+    if categorical:
+        uids = uids.astype("category")
+    kwargs = dict(times=times, indptr=indptr, h=2, test_size=3, step_size=1)
+    actual = cv_times(uids=uids, **kwargs)
+    expected = cv_times(uids=pd.Series(uids, name=uids.name), **kwargs)
+    pd.testing.assert_frame_equal(actual, expected)
+    assert actual.columns.tolist() == ["unique_id", "ds", "cutoff"]
+    assert actual["unique_id"].dtype == uids.dtype
+    renamed = cv_times(uids=uids, id_col="series", **kwargs)
+    assert renamed.columns.tolist() == ["series", "ds", "cutoff"]
+
+
 def test_backtest_vectorized_helpers_match_expected_indices():
     times = np.array(
         [

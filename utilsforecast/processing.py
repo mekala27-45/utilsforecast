@@ -745,6 +745,8 @@ def cv_times(
     if resid != 0:
         raise ValueError("`test_size - h` should be a multiple `step_size`")
     n_windows = n + 1
+    if isinstance(uids, pd.Index):
+        uids = pd.Series(uids, name=uids.name)
     if isinstance(uids, pl_Series):
         df_constructor = pl_DataFrame
     else:
