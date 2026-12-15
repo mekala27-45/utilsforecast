@@ -343,6 +343,22 @@ def test_time_features_weekofyear(setup_series, engine):
         pd.testing.assert_series_equal(df["weekofyear"], df["week"], check_names=False)
 
 
+@pytest.mark.parametrize("engine", ["pandas", "polars"])
+def test_numpy_int_freq(engine):
+    # a frequency from numpy, e.g. np.diff(times).min(), is an integer too
+    df = pd.DataFrame({"unique_id": ["a", "a", "b", "b"], "ds": [2, 4, 4, 6]})
+    if engine == "polars":
+        df = pl.from_pandas(df)
+    expected_df, expected_future = trend(df, freq=2, h=2)
+    transformed_df, future_df = trend(df, freq=np.int64(2), h=2)
+    if engine == "polars":
+        polars.testing.assert_frame_equal(transformed_df, expected_df)
+        polars.testing.assert_frame_equal(future_df, expected_future)
+    else:
+        pd.testing.assert_frame_equal(transformed_df, expected_df)
+        pd.testing.assert_frame_equal(future_df, expected_future)
+
+
 def is_weekend(times):
     if isinstance(times, pd.Index):
         dow = times.weekday + 1  # monday=0 in pandas and 1 in polars

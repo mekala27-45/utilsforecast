@@ -704,6 +704,16 @@ def test_offset_times_pl():
     )
 
 
+@pytest.mark.parametrize("freq", [np.int64(100), np.int8(100), np.uint8(100)])
+def test_numpy_int_freq(engine, freq):
+    # numpy integers are valid integer frequencies and must not overflow or wrap
+    constructor = pl_Series if engine == "polars" else pd.Series
+    starts = constructor([0, 10])
+    expected = [0, 100, 200, 10, 110, 210]
+    assert list(time_ranges(starts, freq=freq, periods=3)) == expected
+    assert list(offset_times(starts, freq=freq, n=-1)) == [-100, -90]
+
+
 # datetimes
 def test_time_ranges_daily_pd():
     dates = pd.to_datetime(["2000-01-01", "2010-10-10"])

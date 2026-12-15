@@ -40,6 +40,7 @@ __all__ = [
 ]
 
 
+import numbers
 import re
 import reprlib
 import warnings
@@ -608,6 +609,9 @@ def offset_times(
     freq: Union[int, str, BaseOffset],
     n: Union[int, np.ndarray],
 ) -> Union[Series, pd.Index]:
+    if isinstance(freq, numbers.Integral):
+        # numpy integers keep their dtype in arithmetic, which can overflow
+        freq = int(freq)
     if isinstance(times, (pd.Series, pd.Index)):
         if isinstance(freq, str):
             freq = pd.tseries.frequencies.to_offset(freq)
@@ -660,6 +664,8 @@ def time_ranges(
     freq: Union[int, str, BaseOffset],
     periods: int,
 ) -> Series:
+    if isinstance(freq, numbers.Integral):
+        freq = int(freq)
     if isinstance(starts, pd.Series):
         starts = pd.Index(starts)
     if isinstance(starts, pd.Index):

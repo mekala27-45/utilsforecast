@@ -122,3 +122,16 @@ def test_validate_freq():
     assert_raises_with_message(validate_freq, 'provide a valid pandas or polars offset', pl.Series([datetime.datetime(2000, 1, 1)]), 1),
     assert_raises_with_message(validate_freq, 'valid polars offset', pl.Series([datetime.datetime(2000, 1, 1)]), 'D'),
 
+
+@pytest.mark.parametrize("freq", [np.int64(2), np.int32(2), np.uint8(2)])
+def test_validate_freq_numpy_int(freq):
+    # numpy integers, e.g. from np.diff, are valid integer frequencies
+    validate_freq(pd.Series([1, 3]), freq)
+    validate_freq(pl.Series([1, 3]), freq)
+    for times in [
+        pd.to_datetime(["2000-01-01"]).to_series(),
+        pl.Series([datetime.datetime(2000, 1, 1)]),
+    ]:
+        assert_raises_with_message(
+            validate_freq, "provide a valid pandas or polars offset", times, freq
+        )
