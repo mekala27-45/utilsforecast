@@ -951,6 +951,41 @@ def test_time_ranges_with_integers_pl():
     )
 
 
+@pytest.mark.parametrize(
+    "dtype", ["Int8", "Int16", "Int32", "Int64", "UInt8", "UInt16", "UInt32", "UInt64"]
+)
+def test_time_ranges_with_integers_keeps_dtype_pl(dtype):
+    pl_dtype = getattr(pl, dtype)
+    starts = pl.Series("ds", [1, 10], dtype=pl_dtype)
+    res = time_ranges(starts, freq=2, periods=3)
+    pl.testing.assert_series_equal(
+        res, pl.Series("ds", [1, 3, 5, 10, 12, 14], dtype=pl_dtype)
+    )
+    # same dtype as pandas gives for the same input
+    pd_res = time_ranges(starts.to_pandas(), freq=2, periods=3)
+    assert res.to_pandas().dtype == pd_res.dtype
+
+
+@pytest.mark.parametrize("dtype", ["Int16", "Int32", "UInt32"])
+def test_make_future_dataframe_int_times_keeps_dtype_pl(dtype):
+    pl_dtype = getattr(pl, dtype)
+    df = pl.DataFrame(
+        {
+            "unique_id": ["a", "a", "b"],
+            "ds": pl.Series([1, 2, 5], dtype=pl_dtype),
+        }
+    )
+    last_times = df.group_by("unique_id", maintain_order=True).agg(pl.col("ds").max())
+    future = make_future_dataframe(
+        last_times["unique_id"], last_times["ds"], freq=1, h=2
+    )
+    assert future.schema["ds"] == pl_dtype
+    assert future["ds"].to_list() == [3, 4, 6, 7]
+    # the future times can be stacked under the history
+    stacked = pl.concat([df, future])
+    assert stacked.schema["ds"] == pl_dtype
+
+
 def test_repeat_objects_pd():
     pd.testing.assert_index_equal(
         repeat(pd.CategoricalIndex(["a", "b", "c"], categories=["a", "b", "c"]), 2),

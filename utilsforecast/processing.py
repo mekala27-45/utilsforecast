@@ -697,7 +697,10 @@ def time_ranges(
             is_int = starts.is_integer()
         if is_int:
             ends = starts + freq * periods
-            out = pl.int_ranges(starts, ends, freq, eager=True).explode()
+            # int_ranges returns Int64 by default, keep the dtype like pandas does
+            out = pl.int_ranges(
+                starts, ends, freq, dtype=starts.dtype, eager=True
+            ).explode()
         else:
             ends = offset_times(starts, freq, periods - 1)
             if starts.dtype == pl.Date:
