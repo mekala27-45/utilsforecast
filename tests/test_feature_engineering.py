@@ -478,3 +478,25 @@ def test_fourier_drops_redundant_sine(engine):
         assert [f"sin{i}_12" for i in range(1, 6)] == [
             c for c in out.columns if c.startswith("sin")
         ]
+
+
+@pytest.mark.parametrize("engine", ["pandas", "polars"])
+@pytest.mark.parametrize(
+    "feature", [trend, partial(fourier, season_length=7, k=2)], ids=["trend", "fourier"]
+)
+def test_future_features_match_history_dtype(engine, feature):
+    series = generate_series(3, min_length=10, max_length=20)
+    freq = "D"
+    if engine == "polars":
+        series = _to_polars(series)
+        freq = "1d"
+    transformed, future = feature(series, freq=freq, h=3)
+    feat_cols = [c for c in future.columns if c not in ("unique_id", "ds")]
+    assert feat_cols
+    for col in feat_cols:
+        assert transformed[col].dtype == future[col].dtype
+    if engine == "polars":
+        # appending the future rows to the history keeps the schema
+        history = transformed.select(future.columns)
+        combined = pl.concat([history, future])
+        assert combined.schema == history.schema
