@@ -337,6 +337,28 @@ def test_smape_handles_zero_and_missing_forecasts(engine):
 
 
 @pytest.mark.parametrize("engine", ["pandas", "polars"])
+def test_cfe_sign_matches_docstring(engine):
+    """CFE sums prediction - actual, like bias, so over forecasts are positive."""
+    data = {
+        "unique_id": ["over"] * 2 + ["under"] * 2,
+        "y": [1.0, 2.0, 5.0, 5.0],
+        "model": [2.0, 4.0, 4.0, 2.0],
+    }
+    if engine == "pandas":
+        df = pd.DataFrame(data)
+    else:
+        import polars as pl
+
+        df = pl.DataFrame(data)
+    result = nw.from_native(ufl.cfe(df, ["model"]))
+    values = dict(zip(result["unique_id"].to_list(), result["model"].to_list()))
+    assert values == {"over": 3.0, "under": -4.0}
+    doc = " ".join(ufl.cfe.__doc__.split())
+    assert "Positive values mean over forecast" in doc
+    assert "negative values mean under forecast" in doc
+
+
+@pytest.mark.parametrize("engine", ["pandas", "polars"])
 def test_linex_loss_numerical(engine):
     """Test linex loss with known numerical values."""
     a = 0.2
