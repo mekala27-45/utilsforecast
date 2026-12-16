@@ -97,7 +97,12 @@ class ParetoFrontier:
 
             is_pareto = ~cls.is_dominated(data, directions)
             pareto_models = [m for m, p in zip(models, is_pareto) if p]
-            keep_cols = [c for c in columns if c not in models or c in pareto_models]
+            # model columns left out of `model_subset` weren't compared, so drop them
+            keep_cols = [
+                c
+                for c in columns
+                if c in pareto_models or (c in non_model_cols and c not in models)
+            ]
             return df.select(*keep_cols).to_native()
         else:
             # Fallback: rows are candidates, columns are metrics
