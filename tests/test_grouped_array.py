@@ -137,3 +137,27 @@ def test_grouped_array_1d():
     ga_pl = GroupedArray.from_sorted_df(series_pl, "unique_id", "ds", "y")
     np.testing.assert_allclose(ga_pd.data, ga_pl.data)
     np.testing.assert_equal(ga_pd.indptr, ga_pl.indptr)
+
+
+def test_from_sorted_df_polars_indptr_is_integer():
+    series_pl = generate_series(3, min_length=2, max_length=4, engine="polars")
+    ga = GroupedArray.from_sorted_df(series_pl, "unique_id", "ds", "y")
+    assert np.issubdtype(ga.indptr.dtype, np.integer)
+    series_pd = series_pl.to_pandas()
+    ga_pd = GroupedArray.from_sorted_df(series_pd, "unique_id", "ds", "y")
+    np.testing.assert_equal(ga.indptr, ga_pd.indptr)
+    np.testing.assert_allclose(ga[0], ga_pd[0])
+    np.testing.assert_allclose(ga[-1], ga_pd[-1])
+
+
+def test_from_sorted_df_polars_methods():
+    series_pl = generate_series(3, min_length=2, max_length=4, engine="polars")
+    ga = GroupedArray.from_sorted_df(series_pl, "unique_id", "ds", "y")
+    ga_pd = GroupedArray.from_sorted_df(series_pl.to_pandas(), "unique_id", "ds", "y")
+    for out, expected in [
+        (ga.take([0, 2]), ga_pd.take([0, 2])),
+        (ga.take_from_groups(slice(-2, None)), ga_pd.take_from_groups(slice(-2, None))),
+        (ga.append(np.ones((3, 1))), ga_pd.append(np.ones((3, 1)))),
+    ]:
+        np.testing.assert_allclose(out[0], expected[0])
+        np.testing.assert_equal(out[1], expected[1])
