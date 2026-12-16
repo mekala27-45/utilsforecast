@@ -1169,6 +1169,20 @@ def test_anti_join(engine):
         pl.testing.assert_frame_equal(result, expected)
         assert (anti_join(pl.DataFrame({"x": [1]}), pl.DataFrame({"x": [1]}), on="x").shape[0]== 0)
 
+
+@pytest.mark.parametrize("on", ["id", ["id", "ds"]])
+def test_anti_join_keeps_only_df1_columns(engine, on):
+    df1 = {"id": [1, 2, 3], "ds": [1, 1, 1], "y": [10.0, 20.0, 30.0]}
+    df2 = {"id": [2], "ds": [1], "y": [99.0], "z": ["a"]}
+    expected = {"id": [1, 3], "ds": [1, 1], "y": [10.0, 30.0]}
+    if engine == "pandas":
+        result = anti_join(pd.DataFrame(df1), pd.DataFrame(df2), on=on)
+        pd.testing.assert_frame_equal(result, pd.DataFrame(expected))
+    else:
+        result = anti_join(pl.DataFrame(df1), pl.DataFrame(df2), on=on)
+        pl.testing.assert_frame_equal(result, pl.DataFrame(expected))
+
+
 def test_cv_times_with_horizon_and_test_sizes():
     horizon = 3
     test_size = 5

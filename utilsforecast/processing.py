@@ -867,7 +867,9 @@ def make_future_dataframe(
 
 def anti_join(df1: DataFrame, df2: DataFrame, on: Union[str, List[str]]) -> DataFrame:
     if isinstance(df1, pd.DataFrame) and isinstance(df2, pd.DataFrame):
-        out = df1.merge(df2, on=on, how="left", indicator=True)
+        keys = [on] if isinstance(on, str) else list(on)
+        # merge on df2's keys alone, so its other columns stay out of the result
+        out = df1.merge(df2[keys], on=keys, how="left", indicator=True)
         out = out[out["_merge"] == "left_only"].drop(columns="_merge")
         out = out.reset_index(drop=True)
     elif isinstance(df1, pl_DataFrame) and isinstance(df2, pl_DataFrame):
