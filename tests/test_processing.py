@@ -424,6 +424,35 @@ def test_offset_times_with_narrow_array_n(freq, n):
     )
 
 
+@pytest.mark.parametrize("freq", [100, 86_400])
+@pytest.mark.parametrize("container", [pd.Series, pd.Index, pl_Series])
+@pytest.mark.parametrize(
+    "n",
+    [
+        np.array([2, 0, 1], dtype="int8"),
+        np.array([2, 0, 1], dtype="uint8"),
+        np.array([30_000, 0, 1], dtype="int32"),
+        np.int8(2),
+    ],
+)
+def test_offset_times_int_freq_with_narrow_n(freq, container, n):
+    times = container([10, 20, 30])
+    res = offset_times(times, freq, n)
+    expected = [t + int(k) * freq for t, k in zip([10, 20, 30], np.broadcast_to(n, 3))]
+    assert list(res) == expected
+
+
+@pytest.mark.parametrize(
+    "times, n",
+    [
+        (pd.Series([10, 20]), pd.Series([2, 1], dtype="int8")),
+        (pl_Series([10, 20]), pl_Series([2, 1], dtype=pl.Int8)),
+    ],
+)
+def test_offset_times_int_freq_with_narrow_series_n(times, n):
+    assert list(offset_times(times, 86_400, n)) == [10 + 2 * 86_400, 20 + 86_400]
+
+
 @pytest.mark.parametrize("freq", [pd.offsets.Day(), pd.offsets.MonthBegin()])
 @pytest.mark.parametrize("times", [_ARRAY_N_TIMES, pd.Series(_ARRAY_N_TIMES)])
 @pytest.mark.parametrize(

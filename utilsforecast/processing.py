@@ -603,11 +603,25 @@ def _offset_times_array_n(
     return out
 
 
+def _int64_if_narrow(n: Union[int, np.ndarray, Series]) -> Any:
+    """`n` as int64 if it has a narrower integer dtype, else unchanged."""
+    if isinstance(n, pl_Series):
+        narrow = (pl.Int8, pl.Int16, pl.Int32, pl.UInt8, pl.UInt16, pl.UInt32)
+        return n.cast(pl.Int64) if n.dtype in narrow else n
+    dtype = getattr(n, "dtype", None)
+    if isinstance(dtype, np.dtype) and dtype.kind in "iu" and dtype.itemsize < 8:
+        n = n.astype(np.int64)
+    return n
+
+
 def offset_times(
     times: Union[Series, pd.Index],
     freq: Union[int, str, BaseOffset],
     n: Union[int, np.ndarray],
 ) -> Union[Series, pd.Index]:
+    if isinstance(freq, int):
+        # `n * freq` keeps the dtype of an integer n, so narrower ints would overflow
+        n = _int64_if_narrow(n)
     if isinstance(times, (pd.Series, pd.Index)):
         if isinstance(freq, str):
             freq = pd.tseries.frequencies.to_offset(freq)
