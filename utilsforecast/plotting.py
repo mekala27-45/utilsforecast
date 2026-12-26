@@ -32,7 +32,7 @@ from .validation import validate_format
 def _filter_series(df, id_col, time_col, uids, models=None, max_insample_length=None):
     out_cols = [id_col, time_col]
     if models is not None:
-        models_pat = r"|".join(models).replace(r"(", r"\(").replace(r")", r"\)")
+        models_pat = "|".join(re.escape(m) for m in models)
         interval_cols = [
             c for c in df.columns if re.search(rf"^({models_pat})-(?:lo|hi)-\d+", c)
         ]

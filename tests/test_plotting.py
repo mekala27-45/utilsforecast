@@ -161,3 +161,20 @@ def test_plotting_combinations(
                 category=FutureWarning,
             )
             fn()
+
+
+@pytest.mark.parametrize("as_polars", get_polars_opts())
+@pytest.mark.parametrize("model", ["ARIMA+X", "model[1]", "a|b", "lgb.v2", "Model(x)"])
+def test_plot_series_model_names_with_regex_characters(as_polars, model):
+    series = generate_series(1, freq="D", min_length=10, max_length=10)
+    train = series.head(7)
+    forecasts = series.tail(3)[["unique_id", "ds"]].copy()
+    forecasts[model] = 1.0
+    forecasts[f"{model}-lo-80"] = 0.0
+    forecasts[f"{model}-hi-80"] = 2.0
+    if as_polars:
+        train = pl.from_pandas(train)
+        forecasts = pl.from_pandas(forecasts)
+    fig = plot_series(train, forecasts, level=[80])
+    labels = fig.axes[0].get_legend_handles_labels()[1]
+    assert f"{model}_level_80" in labels
