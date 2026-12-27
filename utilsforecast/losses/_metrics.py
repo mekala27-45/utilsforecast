@@ -956,6 +956,12 @@ def tweedie_deviance(
             return 2 * (
                 nw.when(y > 0).then(y * (y / pred).log()).otherwise(0.0) - y + pred
             )
+        if power == 1.5:
+            # 4 * (sqrt(y) - sqrt(pred))**2 / sqrt(pred). Rationalize the
+            # difference to avoid cancellation when the forecast is close.
+            root_pred = pred.sqrt()
+            delta = (y - pred) / (y.sqrt() + root_pred)
+            return 4 * delta * (delta / root_pred)
         if power == 2:
             ratio = y / pred
             return 2 * (ratio - ratio.log() - 1)

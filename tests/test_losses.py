@@ -778,6 +778,19 @@ def _tweedie_frame(y, pred, engine):
 
 
 @pytest.mark.parametrize("engine", ["pandas", "polars"])
+@pytest.mark.parametrize("dtype, y", [(np.float32, 10_000), (np.float64, 100_000_000)])
+def test_tweedie_deviance_close_forecasts(engine, dtype, y):
+    # A one-unit miss must score worse than a perfect forecast.
+    actual = np.array([y], dtype=dtype)
+    data = {"unique_id": ["id0"], "y": actual, "near": actual + 1, "perfect": actual}
+    result = ufl.tweedie_deviance(_frame(data, engine), ["near", "perfect"])
+    _, near, perfect = nw.from_native(result).row(0)
+    expected = 4 * (math.sqrt(y) - math.sqrt(y + 1)) ** 2 / math.sqrt(y + 1)
+    np.testing.assert_allclose(near, expected, rtol=1e-6)
+    assert perfect == 0
+
+
+@pytest.mark.parametrize("engine", ["pandas", "polars"])
 def test_tweedie_deviance_power_zero_allows_any_value(engine):
     # power=0 is the squared error, so non-positive targets and predictions are valid
     y, pred = np.array([1.0, -2.0, 0.5]), np.array([0.5, -1.0, 0.0])
